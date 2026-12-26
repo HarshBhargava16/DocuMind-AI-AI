@@ -6,10 +6,10 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, HttpUrl
 from starlette.concurrency import run_in_threadpool
 
-from app.services.document_services import extract_pdf_text
+from app.services.chunking_service import getChunksOfDocument
+from app.services.embedding_sevice import generate_embeddings
 
 router = APIRouter()
-
 
 class DocumentRequest(BaseModel):
     document_id: str
@@ -29,7 +29,6 @@ async def process_document(request: DocumentRequest):
 
     file_url = str(request.file_url)
 
-    # Validate Cloudinary hostname
     hostname = urlparse(file_url).hostname
 
     if hostname != "res.cloudinary.com":
@@ -51,7 +50,6 @@ async def process_document(request: DocumentRequest):
 
                 file_bytes = bytearray()
 
-                # Limit download size to 20 MB
                 async for chunk in response.aiter_bytes():
                     file_bytes.extend(chunk)
 
@@ -61,25 +59,36 @@ async def process_document(request: DocumentRequest):
                             detail="PDF size exceeds 20 MB limit"
                         )
 
-        # Validate actual PDF content
+        # Validate PDF
         if not file_bytes.startswith(b"%PDF-"):
             raise HTTPException(
                 status_code=400,
                 detail="Invalid PDF file"
             )
 
-        # Extract PDF text
-        result = await run_in_threadpool(
-            extract_pdf_text,
-            bytes(file_bytes)
+        # Extract text and create chunks
+        chunks_result = await run_in_threadpool(
+            getChunksOfDocument,
+            bytes(file_bytes),
+            request.document_id,
+            request.workspace_id
+        )
+
+        chunks = chunks_result["chunks"]
+
+        # Generate embeddings and store in ChromaDB
+        await run_in_threadpool(
+            generate_embeddings,
+            chunks,
+            request.document_id
         )
 
         return {
             "message": "Document processed successfully",
             "document_id": request.document_id,
             "workspace_id": request.workspace_id,
-            "total_pages": result["total_pages"],
-            "extracted_text": result["extracted_text"]
+            "total_pages": chunks_result["total_pages"],
+            "total_chunks": chunks_result["total_chunks"]
         }
 
     except HTTPException:
@@ -102,4 +111,3 @@ async def process_document(request: DocumentRequest):
             status_code=500,
             detail=f"Document processing failed: {str(error)}"
         )
-    

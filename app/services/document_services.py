@@ -18,7 +18,6 @@ def extract_pdf_text(file_bytes):
             temp_file_path = temp_file.name
 
         loader = PyPDFLoader(temp_file_path)
-
         documents = loader.load()
 
         return {
