@@ -1,4 +1,3 @@
-
 import httpx
 from urllib.parse import urlparse
 
@@ -6,8 +5,8 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, HttpUrl
 from starlette.concurrency import run_in_threadpool
 
-from app.services.chunking_service import getChunksOfDocument
-from app.services.embedding_sevice import generate_embeddings
+from app.rag.chunking_service import getChunksOfDocument
+from app.rag.embedding_sevice import generate_embeddings
 
 router = APIRouter()
 
@@ -38,7 +37,6 @@ async def process_document(request: DocumentRequest):
         )
 
     try:
-        # Download PDF from Cloudinary
         async with httpx.AsyncClient(
             timeout=60.0,
             follow_redirects=False
@@ -59,14 +57,12 @@ async def process_document(request: DocumentRequest):
                             detail="PDF size exceeds 20 MB limit"
                         )
 
-        # Validate PDF
         if not file_bytes.startswith(b"%PDF-"):
             raise HTTPException(
                 status_code=400,
                 detail="Invalid PDF file"
             )
 
-        # Extract text and create chunks
         chunks_result = await run_in_threadpool(
             getChunksOfDocument,
             bytes(file_bytes),
@@ -76,7 +72,6 @@ async def process_document(request: DocumentRequest):
 
         chunks = chunks_result["chunks"]
 
-        # Generate embeddings and store in ChromaDB
         await run_in_threadpool(
             generate_embeddings,
             chunks,

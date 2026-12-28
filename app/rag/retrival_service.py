@@ -1,7 +1,7 @@
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_openai import ChatOpenAI
 
-from app.services.vector_store_service import get_vector_store
+from app.rag.vector_store_service import get_vector_store
 
 
 llm = ChatOpenAI(model="gpt-4o-mini")
@@ -21,7 +21,6 @@ def formatte_doc(docs):
         
     return "\n\n".join(formatted)
 
-
 def get_sources(docs):
 
     sources = []
@@ -30,11 +29,12 @@ def get_sources(docs):
         meta = doc.metadata or {}
 
         source = {
-    "document_id": meta.get("document_id"),
-    "page": meta.get("page"),
-    "chunk_index": meta.get("chunk_index")
-}
-    sources.append(source)
+            "document_id": meta.get("document_id"),
+            "page": meta.get("page"),
+            "chunk_index": meta.get("chunk_index")
+        }
+
+        sources.append(source)
 
     return sources
 
